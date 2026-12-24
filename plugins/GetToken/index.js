@@ -1,5 +1,4 @@
 import * as common from "../../common";
-import { semanticColors } from "@vendetta/ui";
 import { registerCommand } from "@vendetta/commands";
 import { findByStoreName, findByProps } from "@vendetta/metro";
 import { findInReactTree } from "@vendetta/utils";
@@ -7,22 +6,14 @@ import { setString } from "@vendetta/metro/common/clipboard";
 import { before as patchBefore } from "@vendetta/patcher";
 import { showToast } from "@vendetta/ui/toasts";
 import { encode as encodeTok, characters2 } from "../../common/numberBase64";
-const {
-	meta: { resolveSemanticColor },
-} = findByProps("colors", "meta");
-const ThemeStore = findByStoreName("ThemeStore");
 
-export const EMBED_COLOR = () =>
-		parseInt(resolveSemanticColor(ThemeStore.theme, semanticColors.BACKGROUND_BASE_LOWER).slice(1), 16),
-	/* thanks Rosie (@acquite <@581573474296791211>) */
-
-	authorMods = {
-		author: {
-			username: "TokenUtils",
-			avatar: "command",
-			avatarURL: common.AVATARS.command,
-		},
-	};
+export const authorMods = {
+	author: {
+		username: "TokenUtils",
+		avatar: "command",
+		avatarURL: common.AVATARS.command,
+	},
+};
 
 let madeSendMessage;
 function sendMessage() {
@@ -42,14 +33,15 @@ export default {
 		const optionLabel = "Copy Token";
 		const contextMenuUnpatch = patchBefore("render", findByProps("ScrollView").View, (args) => {
 			try {
-				let a = findInReactTree(args, (r) => r.key === ".$UserProfileOverflow");
+				let a = findInReactTree(args, (r) => r && r.key === ".$UserProfileOverflow");
 				if (!a || !a.props || a.props.sheetKey !== "UserProfileOverflow") return;
 				const props = a.props.content.props;
 				if (props.options.some((option) => option?.label === optionLabel)) return;
 				const currentUserId = findByStoreName("UserStore").getCurrentUser()?.id;
-				const focusedUserId = Object.keys(a._owner.stateNode._keyChildMapping)
-					.find((str) => a._owner.stateNode._keyChildMapping[str] && str.match(/(?<=\$UserProfile)\d+/))
-					?.slice?.(".$UserProfile".length) || currentUserId;
+				const focusedUserId =
+					Object.keys(a._owner.stateNode._keyChildMapping)
+						.find((str) => a._owner.stateNode._keyChildMapping[str] && str.match(/(?<=\$UserProfile)\d+/))
+						?.slice?.(".$UserProfile".length) || currentUserId;
 				const token = findByProps("getToken").getToken();
 
 				props.options.unshift({
@@ -57,26 +49,26 @@ export default {
 					label: optionLabel, // COPY TOKEN
 					onPress: () => {
 						try {
-						showToast(focusedUserId === currentUserId ? `Copied your token` : `Copied token of ${props.header.title}`);
-						setString(
-							focusedUserId === currentUserId
-								? token
-								: [
-										Buffer.from(focusedUserId).toString("base64").replaceAll("=",""), // thanks Marvin (@objectified <@562415519454461962>) 
-										encodeTok(+Date.now() - 1293840000, true),
-										common.generateRandomString(characters2, 27),
-								  ].join(".")
-						);
-						props.hideActionSheet();
+							showToast(focusedUserId === currentUserId ? "Copied your token" : `Copied token of ${props.header.title}`);
+							setString(
+								focusedUserId === currentUserId
+									? token
+									: [
+											Buffer.from(focusedUserId).toString("base64").replaceAll("=", ""), // thanks Marvin (@objectified <@562415519454461962>)
+											encodeTok(+Date.now() - 1293840000, true),
+											common.generateRandomString(characters2, 27),
+									  ].join(".")
+							);
+							props.hideActionSheet();
 						} catch (e) {
 							console.error(e);
-				let successful = false;
-				try {
-					successful = contextMenuUnpatch();
-				} catch (e) {
-					successful = false;
-				}
-				alert(`[TokenUtils → context menu patch → option onPress] failed. Patch ${successful ? "dis" : "en"}abled\n` + e.stack);
+							let successful = false;
+							try {
+								successful = contextMenuUnpatch();
+							} catch (e) {
+								successful = false;
+							}
+							alert(`[TokenUtils → context menu patch → option onPress] failed. Patch ${successful ? "dis" : "en"}abled\n` + e.stack);
 						}
 					},
 				});
@@ -92,6 +84,7 @@ export default {
 			}
 		});
 		this.patches.push(contextMenuUnpatch);
+
 		try {
 			const exeCute = {
 				get(args, ctx) {
@@ -109,14 +102,7 @@ export default {
 							{
 								loggingName: "Token get output message",
 								channelId: ctx.channel.id,
-								embeds: [
-									{
-										color: EMBED_COLOR(),
-										type: "rich",
-										title: "Token of the current account",
-										description: `${getToken()}`,
-									},
-								],
+								content: `**Token of the current account:**\n${getToken()}`,
 							},
 							messageMods
 						);
@@ -135,19 +121,13 @@ export default {
 							},
 						};
 						const options = new Map(args.map((a) => [a.name, a]));
-						const token = options.get("token").value;
+						const token = options.get("token")?.value;
 						try {
 							sendMessage(
 								{
 									loggingName: "Token login process message",
 									channelId: ctx.channel.id,
-									embeds: [
-										{
-											color: EMBED_COLOR(),
-											type: "rich",
-											title: `<${common.EMOJIS.getLoading()}> Switching accounts…`,
-										},
-									],
+									content: `<${common.EMOJIS.getLoading()}> Switching accounts…`,
 								},
 								messageMods
 							);
@@ -158,14 +138,7 @@ export default {
 								{
 									loggingName: "Token login failure message",
 									channelId: ctx.channel.id,
-									embeds: [
-										{
-											color: EMBED_COLOR(),
-											type: "rich",
-											title: `<${common.EMOJIS.getFailure()}> Failed to switch accounts`,
-											description: `${e.message}`,
-										},
-									],
+									content: `<${common.EMOJIS.getFailure()}> Failed to switch accounts\n${e.message}`,
 								},
 								messageMods
 							);
@@ -176,6 +149,7 @@ export default {
 					}
 				},
 			};
+
 			[
 				common.cmdDisplays({
 					type: 1,
